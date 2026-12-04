@@ -412,7 +412,10 @@ namespace ProductionApp
             {
                 try
                 {
-                    SavedProducts.BeginningEdit();
+                    // Программный вход в режим редактирования ячейки:
+                    // BeginningEdit — это событие, а метод BeginEdit() вызывается без аргументов
+                    SavedProducts.Focus();
+                    SavedProducts.BeginEdit();
                 }
                 catch
                 {
@@ -441,7 +444,10 @@ namespace ProductionApp
             // Двойной клик по строке — вход в режим редактирования текущей ячейки
             try
             {
-                grid.BeginningEdit(grid.CurrentCell.Column, grid.CurrentCell.Item as UserRow);
+                // Программный вход в режим редактирования текущей ячейки:
+                // сначала выделяем строку, затем вызываем BeginEdit(column, item)
+                grid.SelectedItem = grid.CurrentCell.Item;
+                grid.BeginEdit(grid.CurrentCell.Column, grid.CurrentCell.Item);
                 e.Handled = true;
             }
             catch
