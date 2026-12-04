@@ -8,20 +8,42 @@ namespace ProductionApp
 {
     public partial class App : Application
     {
-        // Этот метод будет создавать подключение к БД для всех окон
+        private const string DefaultConnectionString =
+            @"Server=(localdb)\mssqllocaldb;Database=ProductionDB;Trusted_Connection=True;TrustServerCertificate=True;";
+
+        private static DbContextOptions<AppDbContext>? _options;
+
+        // Строка подключения по умолчанию (LocalDB). При наличии appsettings.json
+        // берётся значение из ConnectionStrings:DefaultConnection, иначе — константа выше.
+        public static string ConnectionString
+        {
+            get
+            {
+                try
+                {
+                    var builder = new ConfigurationBuilder()
+                        .SetBasePath(AppContext.BaseDirectory)
+                        .AddJsonFile("appsettings.json", optional: true);
+
+                    IConfiguration config = builder.Build();
+                    return config.GetConnectionString("DefaultConnection") ?? DefaultConnectionString;
+                }
+                catch
+                {
+                    return DefaultConnectionString;
+                }
+            }
+        }
+
+        // Единая точка создания контекста БД для всех окон.
+        // Контекст создаётся через DbContextOptions, новое соединение вручную нигде не открывается.
         public static AppDbContext GetDbContext()
         {
-            var builder = new ConfigurationBuilder()
-                .SetBasePath(AppContext.BaseDirectory)
-                .AddJsonFile("appsettings.json", optional: false);
+            _options ??= new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlServer(ConnectionString)
+                .Options;
 
-            IConfiguration config = builder.Build();
-            var connectionString = config.GetConnectionString("DefaultConnection");
-
-            var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
-            optionsBuilder.UseSqlServer(connectionString);
-
-            return new AppDbContext(optionsBuilder.Options);
+            return new AppDbContext(_options);
         }
     }
 }
