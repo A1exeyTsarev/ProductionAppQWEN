@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using ProductionApp.Models;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -48,20 +49,52 @@ namespace ProductionApp
         // === Сид данных: роли + админ по умолчанию ===
         private static async Task SeedAsync(AppDbContext db)
         {
-            if (!await db.Roles.AnyAsync())
+            // Разрешены только две роли: Администратор и Инженер.
+            var adminName = "Администратор";
+            var engineerName = "Инженер";
+            var existingRoles = await db.Roles.ToListAsync();
+
+            Role GetOrCreateRole(string name)
             {
-                db.Roles.AddRange(
-                    new Role { Name = "Администратор" },
-                    new Role { Name = "Мастер" },
-                    new Role { Name = "Оператор" }
-                );
-                await db.SaveChangesAsync();
+                var role = existingRoles.FirstOrDefault(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                if (role == null)
+                {
+                    role = new Role { Name = name };
+                    db.Roles.Add(role);
+                    existingRoles.Add(role);
+                }
+                return role;
             }
+
+            var adminRoleExisting = GetOrCreateRole(adminName);
+            var engineerRoleExisting = GetOrCreateRole(engineerName);
+            await db.SaveChangesAsync();
+
+            // Переводим пользователей со старых ролей (Мастер, Оператор и т.п.) на «Инженер»,
+            // затем удаляем лишние роли — иначе СУБД не позволит их удалить из-за внешних ключей.
+            var usersToFix = await db.Users.Include(u => u.Role).ToListAsync();
+            foreach (var user in usersToFix)
+            {
+                var roleName = user.Role?.Name ?? "";
+                if (!roleName.Equals(adminName, StringComparison.OrdinalIgnoreCase) &&
+                    !roleName.Equals(engineerName, StringComparison.OrdinalIgnoreCase))
+                {
+                    user.RoleId = engineerRoleExisting.Id;
+                }
+            }
+            await db.SaveChangesAsync();
+
+            foreach (var role in existingRoles
+                         .Where(r => !r.Name.Equals(adminName, StringComparison.OrdinalIgnoreCase) &&
+                                     !r.Name.Equals(engineerName, StringComparison.OrdinalIgnoreCase))
+                         .ToList())
+            {
+                db.Roles.Remove(role);
+            }
+            await db.SaveChangesAsync();
 
             if (!await db.Users.AnyAsync())
             {
-                var adminRole = await db.Roles.FirstAsync(r => r.Name == "Администратор");
-
                 db.Users.Add(new User
                 {
                     FullName = "Администратор",
@@ -69,7 +102,7 @@ namespace ProductionApp
                     PasswordHash = EncryptPassword("admin123"),
                     Position = "Администратор",
                     Status = EmployeeStatus.Работает,
-                    RoleId = adminRole.Id
+                    RoleId = adminRoleExisting.Id
                 });
                 await db.SaveChangesAsync();
             }

@@ -1047,6 +1047,10 @@ namespace ProductionApp
 
                 db.SaveChanges();
                 UsersStatus.Text = "Изменения сохранены.";
+
+                // Если изменили данные текущего вошедшего пользователя —
+                // обновляем ФИО и должность в шапке окна.
+                RefreshHeaderForUser(row.Id);
             }
             catch (Exception exception)
             {
@@ -1078,11 +1082,42 @@ namespace ProductionApp
         private static string? CellPropertyByColumn(string? header) => header switch
         {
             "Имя (ФИО)" => nameof(UserRow.FullName),
+            "ФИО пользователя" => nameof(UserRow.FullName),
             "Логин" => nameof(UserRow.Username),
             "Пароль" => nameof(UserRow.Password),
             "Должность" => nameof(UserRow.Position),
             _ => null
         };
+
+        /// <summary>
+        /// Обновляет ФИО и должность в шапке окна, если редактировался текущий пользователь.
+        /// </summary>
+        private void RefreshHeaderForUser(int userId)
+        {
+            if (_currentUser == null || _currentUser.Id != userId)
+            {
+                return;
+            }
+
+            try
+            {
+                using var db = App.GetDbContext();
+                var fresh = db.Users.Include(u => u.Role).AsNoTracking().FirstOrDefault(u => u.Id == userId);
+                if (fresh == null)
+                {
+                    return;
+                }
+
+                _currentUser = fresh;
+                UserSession.Current = fresh; // свойство object — обновляем сессию без ссылки на Models
+                CurrentUserFullName.Text = $"ФИО: {fresh.FullName}";
+                CurrentUserPosition.Text = $"Должность: {fresh.Position}";
+            }
+            catch
+            {
+                // Если не удалось перечитать данные — оставляем прежние значения в шапке
+            }
+        }
 
         private void AddUser_Click(object sender, RoutedEventArgs e)
         {
