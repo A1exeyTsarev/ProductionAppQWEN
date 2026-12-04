@@ -119,8 +119,7 @@ namespace ProductionApp
                         return null;
                     }
 
-                    bool passwordOk = DatabaseStartup.VerifyPassword(account.PasswordHash, password)
-                                      || DatabaseStartup.VerifyLegacyHash(db, account.Id, account.PasswordHash, password);
+                    bool passwordOk = DatabaseStartup.VerifyPassword(account.PasswordHash, password);
 
                     if (!passwordOk)
                     {

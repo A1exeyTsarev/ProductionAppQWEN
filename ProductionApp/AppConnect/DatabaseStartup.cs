@@ -75,13 +75,16 @@ namespace ProductionApp
             }
         }
 
+        // Пароли хранятся как SHA-256 хеш в Base64 (необратимо).
         public static string HashPassword(string password)
         {
             using var sha256 = SHA256.Create();
             return Convert.ToBase64String(sha256.ComputeHash(Encoding.UTF8.GetBytes(password)));
         }
 
-        // Проверка пароля при входе: сначала обратимое шифрование (AES), затем старый SHA-256 хеш
+        // Проверка пароля при входе: сравнение SHA-256 хешей.
+        // Дополнительно поддерживаются старые записи, сохранённые через AES:
+        // если хеш не совпал, пробуем расшифровать значение и сравнить пароль.
         public static bool VerifyPassword(string stored, string password)
         {
             if (string.IsNullOrEmpty(stored) || password == null)
@@ -89,50 +92,29 @@ namespace ProductionApp
                 return false;
             }
 
-            try
+            if (string.Equals(HashPassword(password), stored, StringComparison.OrdinalIgnoreCase))
             {
-                return TryDecryptPassword(stored) == password;
+                return true;
             }
-            catch
-            {
-                return false;
-            }
+
+            return TryDecryptPassword(stored) == password;
         }
 
-        // Демонстрационное обратимое шифрование пароля (AES), чтобы админ мог видеть пароль в таблице.
+        // Сохранение пароля: всегда SHA-256 хеш.
+        public static string EncryptPassword(string password) => HashPassword(password);
+
+        // SHA-256 необратим, поэтому «показать пароль» невозможно — возвращаем пусто.
+        public static string TryDecryptPassword(string stored)
+        {
+            return DecryptAesPasswordOrEmpty(stored);
+        }
+
+        // Расшифровка старых AES-записей (для совместимости). Новых записей SHA-256
+        // не касается: их длина/структура не совпадают с форматом AES.
         private static readonly byte[] AesKey =
             Encoding.UTF8.GetBytes("ProductionApp!2026_SecretKey1234"); // 32 байта — AES-256
 
-        public static string EncryptPassword(string password)
-        {
-            using var aes = Aes.Create();
-            aes.Key = AesKey;
-            aes.Mode = CipherMode.CBC;
-            aes.GenerateIV();
-            byte[] plain = Encoding.UTF8.GetBytes(password);
-            // Ручное заполнение PKCS7 (TransformFinalBlock не выполняет его повторно при кратной длине)
-            int blockSize = aes.BlockSize / 8;
-            int pad = blockSize - (plain.Length % blockSize);
-            Array.Resize(ref plain, plain.Length + pad);
-            for (int i = plain.Length - pad; i < plain.Length; i++)
-            {
-                plain[i] = (byte)pad;
-            }
-
-            using var encryptor = aes.CreateEncryptor();
-            byte[] cipher = encryptor.TransformFinalBlock(plain, 0, plain.Length);
-            byte[] result = new byte[aes.IV.Length + cipher.Length];
-            Buffer.BlockCopy(aes.IV, 0, result, 0, aes.IV.Length);
-            Buffer.BlockCopy(cipher, 0, result, aes.IV.Length, cipher.Length);
-            return Convert.ToBase64String(result);
-        }
-
-        public static string TryDecryptPassword(string stored)
-        {
-            return DecryptPasswordOrEmpty(stored);
-        }
-
-        private static string DecryptPasswordOrEmpty(string stored)
+        private static string DecryptAesPasswordOrEmpty(string stored)
         {
             try
             {
@@ -166,34 +148,6 @@ namespace ProductionApp
             {
                 return "";
             }
-        }
-
-        // Если в базе остался старый SHA-256 хеш (например, админ создан прежней версией
-        // программы), сверяем пароль по хешу и «на лету» переводим запись на AES,
-        // чтобы в окне пользователей пароль снова можно было посмотреть.
-        private static bool VerifyLegacyHash(AppDbContext db, int userId, string stored, string password)
-        {
-            if (HashPassword(password) != stored)
-            {
-                return false;
-            }
-
-            try
-            {
-                var user = db.Users.Local.FirstOrDefault(u => u.Id == userId)
-                           ?? db.Users.FirstOrDefault(u => u.Id == userId);
-                if (user != null)
-                {
-                    user.PasswordHash = EncryptPassword(password);
-                    db.SaveChanges();
-                }
-            }
-            catch
-            {
-                // Не удалось обновить хеш — на результат входа это не влияет
-            }
-
-            return true;
         }
 
         // === Твоя логика attach — без изменений ===
