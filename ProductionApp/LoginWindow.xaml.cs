@@ -107,14 +107,21 @@ namespace ProductionApp
                     DatabaseStartup.InitializeAsync(db).GetAwaiter().GetResult();
 
                     // Запрос выполняется на стороне SQL Server (LocalDB): сверяем логин,
-                    // а расшифровку пароля делаем уже для найденного пользователя в памяти.
-                    var stored = db.Users
+                    // а проверку пароля делаем уже для найденного пользователя в памяти.
+                    var account = db.Users
                         .AsNoTracking()
                         .Where(u => u.Username == login)
-                        .Select(u => new { u.PasswordHash })
+                        .Select(u => new { u.Id, u.PasswordHash })
                         .FirstOrDefault();
 
-                    if (stored == null || !DatabaseStartup.VerifyPassword(stored.PasswordHash, password))
+                    if (account == null)
+                    {
+                        return null;
+                    }
+
+                    bool passwordOk = DatabaseStartup.VerifyPassword(account.PasswordHash, password);
+
+                    if (!passwordOk)
                     {
                         return null;
                     }
