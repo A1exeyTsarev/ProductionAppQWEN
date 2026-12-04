@@ -967,11 +967,11 @@ namespace ProductionApp
             BackButton.Content = "К регистрации";
         }
 
-        // === Страница «Регистрация нового пользователя» ===
+        // === Страница «Работа с пользователями» ===
         private void RegisterUser_Click(object sender, RoutedEventArgs e)
         {
             LoadUsers();
-            ShowPage(UsersPage, "Регистрация нового пользователя");
+            ShowPage(UsersPage, "Работа с пользователями");
         }
 
         private void BackFromUsers_Click(object sender, RoutedEventArgs e)

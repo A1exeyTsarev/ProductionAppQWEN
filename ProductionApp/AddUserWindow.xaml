@@ -1,7 +1,7 @@
 <Window x:Class="ProductionApp.AddUserWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Добавить пользователя" Style="{StaticResource AppWindow}"
+        Title="Работа с пользователями" Style="{StaticResource AppWindow}"
         WindowStartupLocation="CenterOwner" ResizeMode="CanMinimize"
         Width="440" Height="520" MinWidth="440" MinHeight="520">
     <Grid Margin="28,22">
@@ -17,11 +17,6 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" Text="Новый пользователь" Style="{StaticResource Heading}" Margin="0,0,0,14" />
-
-        <StackPanel Grid.Row="1" Margin="0,0,0,10">
-            <TextBlock Text="ФИО" FontWeight="Bold" HorizontalAlignment="Left" Margin="2,0,0,4" />
-            <TextBox x:Name="FullNameBox" MaxLength="200" AutomationProperties.Name="ФИО" />
-        </StackPanel>
 
         <StackPanel Grid.Row="2" Margin="0,0,0,10">
             <TextBlock Text="Должность" FontWeight="Bold" HorizontalAlignment="Left" Margin="2,0,0,4" />
