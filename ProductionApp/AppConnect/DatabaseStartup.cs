@@ -129,6 +129,11 @@ namespace ProductionApp
 
         public static string TryDecryptPassword(string stored)
         {
+            return DecryptPasswordOrEmpty(stored);
+        }
+
+        private static string DecryptPasswordOrEmpty(string stored)
+        {
             try
             {
                 if (string.IsNullOrEmpty(stored))
@@ -161,6 +166,34 @@ namespace ProductionApp
             {
                 return "";
             }
+        }
+
+        // Если в базе остался старый SHA-256 хеш (например, админ создан прежней версией
+        // программы), сверяем пароль по хешу и «на лету» переводим запись на AES,
+        // чтобы в окне пользователей пароль снова можно было посмотреть.
+        private static bool VerifyLegacyHash(AppDbContext db, int userId, string stored, string password)
+        {
+            if (HashPassword(password) != stored)
+            {
+                return false;
+            }
+
+            try
+            {
+                var user = db.Users.Local.FirstOrDefault(u => u.Id == userId)
+                           ?? db.Users.FirstOrDefault(u => u.Id == userId);
+                if (user != null)
+                {
+                    user.PasswordHash = EncryptPassword(password);
+                    db.SaveChanges();
+                }
+            }
+            catch
+            {
+                // Не удалось обновить хеш — на результат входа это не влияет
+            }
+
+            return true;
         }
 
         // === Твоя логика attach — без изменений ===
