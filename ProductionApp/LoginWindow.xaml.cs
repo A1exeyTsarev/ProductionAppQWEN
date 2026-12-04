@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ProductionApp.Models;
 using System;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 
@@ -8,33 +9,93 @@ namespace ProductionApp
 {
     public partial class LoginWindow : Window
     {
+        // Защита от повторного нажатия «Войти», пока идёт проверка
+        private bool _isBusy;
+
         public LoginWindow()
         {
             InitializeComponent();
         }
 
-        private void PasswordBox_KeyDown(object sender, KeyEventArgs e)
+        private async void PasswordBox_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Enter)
             {
-                Login_Click(sender, e);
+                await TryLoginAsync();
             }
         }
 
-        private void Login_Click(object sender, RoutedEventArgs e)
+        private async void Login_Click(object sender, RoutedEventArgs e)
         {
+            await TryLoginAsync();
+        }
+
+        private async Task TryLoginAsync()
+        {
+            if (_isBusy)
+            {
+                return; // предыдущая попытка ещё выполняется
+            }
+
+            _isBusy = true;
             LoginStatus.Text = "";
+
             string login = LoginBox.Text.Trim();
             string password = PasswordBox.Password;
 
             if (login.Length == 0 || password.Length == 0)
             {
                 LoginStatus.Text = "Введите логин и пароль.";
+                _isBusy = false;
                 return;
             }
 
-            Exception? lastError = null;
+            // Блокируем кнопку, чтобы было видно, что идёт подключение,
+            // а не зависание интерфейса.
+            if (LoginButton != null)
+            {
+                LoginButton.IsEnabled = false;
+            }
+            LoginStatus.Text = "Подключение к базе...";
 
+            try
+            {
+                // Вся работа с базой — в фоновом потоке: UI-поток не блокируется,
+                // приложение не «зависает» даже при медленном старте LocalDB.
+                var user = await Task.Run(() => Authenticate(login, password));
+
+                if (user == null)
+                {
+                    LoginStatus.Text = "Неверный логин или пароль.";
+                }
+                else
+                {
+                    UserSession.Current = user;
+                    var main = new MainWindow();
+                    Application.Current.MainWindow = main;
+                    main.Show();
+                    Close();
+                }
+            }
+            catch (Exception exception)
+            {
+                var lastError = exception.GetBaseException();
+                LoginStatus.Text = "Не удалось подключиться к базе. " +
+                                   (lastError?.Message ?? "неизвестная ошибка");
+            }
+            finally
+            {
+                if (LoginButton != null)
+                {
+                    LoginButton.IsEnabled = true;
+                }
+                _isBusy = false;
+            }
+        }
+
+        // Выполняется в фоновом потоке (Task.Run) — можно использовать *.Result / GetResult.
+        private static User? Authenticate(string login, string password)
+        {
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 try
@@ -55,34 +116,36 @@ namespace ProductionApp
 
                     if (stored == null || !DatabaseStartup.VerifyPassword(stored.PasswordHash, password))
                     {
-                        LoginStatus.Text = "Неверный логин или пароль.";
-                        return;
+                        return null;
                     }
 
-                    var user = db.Users
+                    return db.Users
                         .Include(u => u.Role)
                         .AsNoTracking()
                         .First(u => u.Username == login);
-
-                    UserSession.Current = user;
-                    var main = new MainWindow();
-                    Application.Current.MainWindow = main;
-                    main.Show();
-                    Close();
-                    return;
                 }
-                catch (Exception exception)
+                catch (Exception exception) when (attempt < 2 && IsTransient(exception))
                 {
-                    lastError = exception.GetBaseException();
-
-                    // LocalDB запускается несколько секунд: при первой ошибке
+                    // LocalDB запускается несколько секунд: при переходящей ошибке
                     // принудительно поднимаем экземпляр и повторяем попытку.
                     App.StartLocalDbInstance();
+                    System.Threading.Thread.Sleep(1500 * (attempt + 1));
                 }
             }
 
-            LoginStatus.Text = "Не удалось подключиться к базе. " +
-                               (lastError?.Message ?? "неизвестная ошибка");
+            // Последняя попытка пробрасывает исключение наружу — текст ошибки
+            // пользователь увидит в статусе окна входа.
+            throw new InvalidOperationException(
+                "Не удалось подключиться к LocalDB. Убедитесь, что установлен компонент SQL Server LocalDB.");
+        }
+
+        // Признак «переходящей» ошибки подключения к LocalDB (инстанс ещё стартует)
+        private static bool IsTransient(Exception exception)
+        {
+            return exception is Microsoft.Data.SqlClient.SqlException
+                || exception is DbUpdateException
+                || exception.Message.Contains("connection", StringComparison.OrdinalIgnoreCase)
+                || exception.Message.Contains("localdb", StringComparison.OrdinalIgnoreCase);
         }
     }
 }

@@ -29,7 +29,7 @@
                          KeyDown="PasswordBox_KeyDown" />
         </StackPanel>
 
-        <Button Grid.Row="3" Content="Войти" Style="{StaticResource PrimaryButton}"
+        <Button x:Name="LoginButton" Grid.Row="3" Content="Войти" Style="{StaticResource PrimaryButton}"
                 Click="Login_Click" IsDefault="True" Margin="0,0,0,10" />
 
         <TextBlock x:Name="LoginStatus" Grid.Row="4"
