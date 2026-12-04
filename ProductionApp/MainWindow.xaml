@@ -1,0 +1,506 @@
+<Window x:Class="ProductionApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ProductionApp"
+        Title="Учёт изделий" Style="{StaticResource AppWindow}"
+        WindowStartupLocation="CenterScreen" Loaded="MainWindow_Loaded" Closing="MainWindow_Closing"
+        Height="540" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <Style x:Key="TableText" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="6,0" />
+        </Style>
+        <Style x:Key="TableTextLeft" TargetType="TextBlock" BasedOn="{StaticResource TableText}">
+            <Setter Property="TextAlignment" Value="Left" />
+        </Style>
+    </Window.Resources>
+    <Grid Margin="24,18" MaxWidth="900">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,18">
+            <!-- Пользователь: строго по левому краю, без отступа -->
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top">
+                <TextBlock x:Name="CurrentUserFullName" FontSize="12" FontWeight="Normal"
+                   HorizontalAlignment="Left" TextAlignment="Left"
+                   TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="CurrentUserPosition" FontSize="12" FontWeight="Normal"
+                   HorizontalAlignment="Left" TextAlignment="Left"
+                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+            </StackPanel>
+
+            <!-- Заголовок: по центру окна -->
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top">
+                <TextBlock x:Name="PageTitle" Text="Главная" Style="{StaticResource Heading}"
+                   HorizontalAlignment="Center" TextAlignment="Center" />
+                <TextBlock x:Name="ServiceProduct" TextTrimming="CharacterEllipsis"
+                   FontSize="14" Foreground="{StaticResource SecondaryText}"
+                   HorizontalAlignment="Center" TextAlignment="Center"
+                   Margin="0,5,0,0" MaxWidth="640" Visibility="Collapsed" />
+            </StackPanel>
+        </Grid>
+
+        <Grid x:Name="HomePage" Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <UniformGrid x:Name="HomeModules" Rows="1" Columns="3" SizeChanged="HomeModules_SizeChanged" Margin="0,0,-8,0">
+                <Button x:Name="RegisterButton" Margin="0,0,8,8" MinHeight="66"
+                        Style="{StaticResource PrimaryButton}" Click="Register_Click" IsEnabled="False"
+                        AutomationProperties.Name="Регистрация изделия">
+                    <TextBlock Text="Регистрация изделия" TextWrapping="Wrap" />
+                </Button>
+                <Button x:Name="RegisterUserButton" Margin="0,0,8,8" MinHeight="66"
+                        Style="{StaticResource PrimaryButton}" Click="RegisterUser_Click" Visibility="Collapsed"
+                        AutomationProperties.Name="Регистрация нового пользователя">
+                    <TextBlock Text="Регистрация нового пользователя" TextWrapping="Wrap" />
+                </Button>
+                <Button x:Name="ArchiveButton" Margin="0,0,8,8" MinHeight="66"
+                        Style="{StaticResource PrimaryButton}" Click="Archive_Click" Visibility="Collapsed"
+                        AutomationProperties.Name="Работа с архивом">
+                    <TextBlock Text="Работа с архивом" TextWrapping="Wrap" />
+                </Button>
+            </UniformGrid>
+            <DockPanel Grid.Row="2" Margin="0,8,0,4">
+                <DockPanel.Style>
+                    <Style TargetType="DockPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=HomeStatus}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DockPanel.Style>
+                <Button x:Name="RetryDatabaseButton" DockPanel.Dock="Right" Content="Повторить подключение"
+                        Click="RetryDatabase_Click" Margin="12,0,0,0" Visibility="Collapsed" />
+                <TextBlock x:Name="HomeStatus" Style="{StaticResource HintText}" VerticalAlignment="Center" />
+            </DockPanel>
+            <Expander x:Name="DatabaseDetails" Grid.Row="3" Header="Подробности ошибки" Visibility="Collapsed">
+                <ScrollViewer MaxHeight="82" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="DatabaseErrorText" Style="{StaticResource HintText}" Margin="6,5" />
+                </ScrollViewer>
+            </Expander>
+            <DockPanel x:Name="SavedProductsPanel" Grid.Row="1" Visibility="Collapsed">
+                <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,6">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,6">
+                        <TextBlock Text="С" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <DatePicker x:Name="DateFrom" SelectedDateFormat="Short"
+                                    FirstDayOfWeek="Monday" DateValidationError="FilterDate_Invalid"
+                                    SelectedDateChanged="FilterDate_Changed" AutomationProperties.Name="Дата поступления с" />
+                        <TextBlock Text="По" VerticalAlignment="Center" Margin="8,0,6,0" />
+                        <DatePicker x:Name="DateTo" SelectedDateFormat="Short"
+                                    FirstDayOfWeek="Monday" DateValidationError="FilterDate_Invalid"
+                                    SelectedDateChanged="FilterDate_Changed" AutomationProperties.Name="Дата поступления по" />
+                    </StackPanel>
+                    <Button Content="Показать" Click="ApplyFilters_Click" Margin="0,0,8,6" />
+                    <Button Content="Сбросить" Click="ResetDates_Click" Margin="0,0,8,6"
+                            AutomationProperties.Name="Сбросить даты" />
+                    <ComboBox x:Name="SortProducts" Width="213" SelectedIndex="0"
+                              Margin="0,0,8,6" SelectionChanged="SortProducts_Changed"
+                              AutomationProperties.Name="Сортировка изделий">
+                        <ComboBoxItem Content="По дате ↓ Новые сначала" />
+                        <ComboBoxItem Content="По дате ↑ Старые сначала" />
+                        <ComboBoxItem Content="По названию А–Я" />
+                        <ComboBoxItem Content="По названию Я–А" />
+                    </ComboBox>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <TextBlock Text="Изделия:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <Popup x:Name="ProductFilterPopup" Placement="Bottom" StaysOpen="False"
+                               AllowsTransparency="True" PopupAnimation="Fade">
+                            <Border Background="White" BorderBrush="{StaticResource Outline}" BorderThickness="1"
+                                    CornerRadius="4" Padding="6" MinWidth="240" MaxHeight="320">
+                                <DockPanel>
+                                    <CheckBox x:Name="ProductFilterAll" Content="Все" FontWeight="Bold" DockPanel.Dock="Top"
+                                              IsChecked="True" Margin="2,2,2,6" Click="ProductFilterAll_Click" />
+                                    <Separator DockPanel.Dock="Top" Margin="0,0,0,4" />
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="ProductFilterList" />
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Border>
+                        </Popup>
+                        <ToggleButton x:Name="ProductFilterToggle" Content="Все" MinHeight="34" Padding="10,4"
+                                      AutomationProperties.Name="Фильтр по названию изделий"
+                                      Checked="ProductFilter_DropOpened" Unchecked="ProductFilter_DropClosed">
+                            <ToggleButton.Resources>
+                                <ControlTemplate x:Key="FilterToggleTemplate" TargetType="ToggleButton">
+                                    <Border Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ContentPresenter Grid.Column="0" VerticalAlignment="Center"
+                                                              HorizontalAlignment="Left" />
+                                            <Path Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                  Fill="{StaticResource SecondaryText}"
+                                                  Data="M 0 0 L 8 0 L 4 5 Z" />
+                                        </Grid>
+                                    </Border>
+                                </ControlTemplate>
+                            </ToggleButton.Resources>
+                            <ToggleButton.Template>
+                                <StaticResource ResourceKey="FilterToggleTemplate" />
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                    </StackPanel>
+                </WrapPanel>
+                <DataGrid x:Name="SavedProducts" AutoGenerateColumns="False" IsReadOnly="False"
+                          CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False"
+                          CanUserResizeRows="False" CanUserSortColumns="False" SelectionMode="Single"
+                          HeadersVisibility="Column" GridLinesVisibility="All" RowHeight="36" FontSize="14"
+                          BeginningEdit="SavedProducts_BeginningEdit" CellEditEnding="SavedProducts_CellEditEnding"
+                          Background="White" BorderBrush="{StaticResource Outline}"
+                          HorizontalGridLinesBrush="{StaticResource Outline}" VerticalGridLinesBrush="{StaticResource Outline}"
+                          ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                          AutomationProperties.Name="Сохранённые изделия" PreviewKeyDown="SavedProducts_KeyDown">
+                    <DataGrid.Resources>
+                        <Style x:Key="TableText" TargetType="TextBlock">
+                            <Setter Property="TextAlignment" Value="Center" />
+                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                            <Setter Property="Margin" Value="6,0" />
+                        </Style>
+                        <Style x:Key="TableTextLeft" TargetType="TextBlock" BasedOn="{StaticResource TableText}">
+                            <Setter Property="TextAlignment" Value="Left" />
+                        </Style>
+                        <Style TargetType="DataGridColumnHeader">
+                            <Setter Property="HorizontalContentAlignment" Value="Center" />
+                            <Setter Property="VerticalContentAlignment" Value="Center" />
+                            <Setter Property="Padding" Value="4,6" />
+                            <Setter Property="FontWeight" Value="Bold" />
+                            <Setter Property="Background" Value="{StaticResource AccentSurface}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
+                            <Setter Property="BorderThickness" Value="0,0,1,1" />
+                        </Style>
+                    </DataGrid.Resources>
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow">
+                            <EventSetter Event="MouseDoubleClick" Handler="OpenProduct_RowDoubleClick" />
+                        </Style>
+                    </DataGrid.RowStyle>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Название изделия" Binding="{Binding Name}" Width="2*" MinWidth="132">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource TableTextLeft}">
+                                    <Setter Property="ToolTip" Value="{Binding Name}" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="Дата" Binding="{Binding ReceivedDate, StringFormat=dd.MM.yyyy}"
+                                            Width="100" ElementStyle="{StaticResource TableText}" />
+                        <DataGridTextColumn Header="Серийный номер" Binding="{Binding SerialNumber}"
+                                            Width="*" MinWidth="115" ElementStyle="{StaticResource TableTextLeft}">
+                            <DataGridTextColumn.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="Серийный номер" TextTrimming="CharacterEllipsis"
+                                               ToolTip="Серийный номер" />
+                                </DataTemplate>
+                            </DataGridTextColumn.HeaderTemplate>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="145"
+                                            ElementStyle="{StaticResource TableText}" />
+                        <DataGridTemplateColumn Header="Кто добавил / изменял" Width="*" MinWidth="150">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Authors}" Style="{StaticResource TableTextLeft}"
+                                               ToolTip="{Binding Authors}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Authors}" Style="{StaticResource TableTextLeft}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+
+        </Grid>
+
+        <Grid x:Name="UsersPage" Grid.Row="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                <Button x:Name="BackFromUsersButton" DockPanel.Dock="Left" Content="На главную"
+                        Style="{StaticResource FooterButton}" Click="BackFromUsers_Click" Margin="0,0,8,0" />
+                <Button x:Name="AddUserButton" DockPanel.Dock="Right" Content="Добавить нового пользователя"
+                        Style="{StaticResource FooterPrimaryButton}" Click="AddUser_Click" />
+                <TextBlock x:Name="UsersStatus" Style="{StaticResource HintText}" VerticalAlignment="Center"
+                           TextWrapping="Wrap" Margin="4,0" TextAlignment="Left" HorizontalAlignment="Left" />
+            </DockPanel>
+            <DataGrid x:Name="UsersGrid" Grid.Row="1" AutoGenerateColumns="False"
+                      CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False"
+                      CanUserResizeRows="False" CanUserSortColumns="False" SelectionMode="Single"
+                      HeadersVisibility="Column" GridLinesVisibility="All" RowHeight="36" FontSize="14"
+                      Background="White" BorderBrush="{StaticResource Outline}"
+                      HorizontalGridLinesBrush="{StaticResource Outline}" VerticalGridLinesBrush="{StaticResource Outline}"
+                      ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                      MouseDoubleClick="UsersGrid_MouseDoubleClick"
+                      AutomationProperties.Name="Список пользователей">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Имя (ФИО)" Binding="{Binding FullName}" Width="2*" MinWidth="150" />
+                    <DataGridTextColumn Header="Логин" Binding="{Binding Username}" Width="*" MinWidth="100" />
+                    <DataGridTextColumn Header="Пароль" Binding="{Binding Password}" Width="*" MinWidth="100" />
+                    <DataGridTextColumn Header="Должность" Binding="{Binding Position}" Width="*" MinWidth="120" />
+                    <DataGridTemplateColumn Header="Статус работника" Width="*" MinWidth="130">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status, UpdateSourceTrigger=PropertyChanged}"
+                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                          AutomationProperties.Name="Статус работника" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Роль пользователя" Width="*" MinWidth="130">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ComboBox ItemsSource="{Binding AllRoles}" DisplayMemberPath="Name"
+                                          SelectedItem="{Binding Role, UpdateSourceTrigger=PropertyChanged}"
+                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                          AutomationProperties.Name="Роль пользователя" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+
+        <Grid x:Name="ArchivePage" Grid.Row="1" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="Раздел «Работа с архивом» находится в разработке."
+                           Style="{StaticResource HintText}" HorizontalAlignment="Center" Margin="0,0,0,16" />
+                <Button x:Name="BackFromArchiveButton" Content="На главную" HorizontalAlignment="Center"
+                        Style="{StaticResource PrimaryButton}" Click="BackFromArchive_Click" MinWidth="160" MinHeight="44" />
+            </StackPanel>
+        </Grid>
+
+        <Grid x:Name="RegistrationPage" Grid.Row="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <ScrollViewer x:Name="RegistrationScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <UniformGrid x:Name="RegistrationFields" Columns="3" SizeChanged="RegistrationFields_SizeChanged"
+                             Margin="-5,0,-5,0">
+                        <Button x:Name="NameFieldButton" Style="{StaticResource FieldButton}" Tag="Name"
+                            Click="EditField_Click" AutomationProperties.Name="Название изделия">
+                            <StackPanel>
+                                <TextBlock Text="Название изделия" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="NamePreview" TextTrimming="CharacterEllipsis"
+                                       Style="{StaticResource FieldValue}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SerialFieldButton" Style="{StaticResource FieldButton}" Tag="Serial"
+                            Click="EditField_Click" AutomationProperties.Name="Серийный номер">
+                            <StackPanel>
+                                <TextBlock Text="Серийный номер" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="SerialPreview" TextTrimming="CharacterEllipsis"
+                                       Style="{StaticResource FieldValue}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="DateFieldButton" Style="{StaticResource FieldButton}" Tag="Date"
+                            Click="EditField_Click" AutomationProperties.Name="Дата поступления">
+                            <StackPanel>
+                                <TextBlock Text="Дата поступления" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="DatePreview" TextTrimming="CharacterEllipsis"
+                                       Style="{StaticResource FieldValue}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="MalfunctionFieldButton" Style="{StaticResource FieldButton}" Tag="Malfunction"
+                            Click="EditField_Click" AutomationProperties.Name="Описание неисправности со слов заказчика">
+                            <StackPanel>
+                                <TextBlock Text="Описание неисправности со слов заказчика" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="MalfunctionPreview" TextTrimming="CharacterEllipsis"
+                                       Style="{StaticResource FieldValue}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="InspectionFieldButton" Style="{StaticResource FieldButton}" Tag="Inspection"
+                            Click="EditField_Click" AutomationProperties.Name="Внешний осмотр">
+                            <StackPanel>
+                                <TextBlock Text="Внешний осмотр" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="InspectionPreview" TextTrimming="CharacterEllipsis"
+                                       Style="{StaticResource FieldValue}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="DiagnosticsFieldButton" Style="{StaticResource FieldButton}" Tag="Diagnostics"
+                            Click="EditField_Click" AutomationProperties.Name="Выявление неисправности (результат дефектовки)">
+                            <StackPanel>
+                                <TextBlock Text="Выявление неисправности (результат дефектовки)" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="DiagnosticsPreview" TextTrimming="CharacterEllipsis"
+                                       Style="{StaticResource FieldValue}" />
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel Grid.Row="1" Margin="0,8,0,0">
+                <TextBlock x:Name="RegistrationStatus" TextWrapping="Wrap" Foreground="{StaticResource ErrorText}" Margin="0,0,0,8">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                            <Style.Triggers>
+                                <Trigger Property="Text" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ServiceButton" Content="Сервисные работы" Style="{StaticResource FooterButton}"
+                            Click="Service_Click" VerticalAlignment="Bottom" HorizontalAlignment="Left" />
+                    <StackPanel HorizontalAlignment="Center" Margin="8,0" VerticalAlignment="Bottom">
+                        <TextBlock Text="Статус" FontSize="14" FontWeight="Bold" Foreground="{StaticResource SecondaryText}" Margin="0,0,0,3" />
+                        <ComboBox x:Name="ProductStatus" Width="156" FontSize="14"
+                                  SelectionChanged="ProductStatus_Changed" AutomationProperties.Name="Статус заказа" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Right">
+                        <Button x:Name="CancelProductButton" Content="Отмена" Click="CancelRegistration_Click"
+                                Style="{StaticResource FooterButton}" Margin="0,0,6,0" />
+                        <Button x:Name="SaveProductButton" Content="Сохранить"
+                                Style="{StaticResource FooterPrimaryButton}" Click="SaveProduct_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <Grid x:Name="ServicePage" Grid.Row="1" Visibility="Collapsed" MaxWidth="900">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.Resources>
+                <local:RowNumberConverter x:Key="RowNumber" />
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Padding" Value="8,5" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="VerticalContentAlignment" Value="Center" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="RowSurface" Background="Transparent" BorderBrush="Transparent"
+                                        BorderThickness="1" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="RowSurface" Property="Background" Value="{StaticResource AccentSurface}" />
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="RowSurface" Property="Background" Value="{StaticResource AccentSurface}" />
+                                        <Setter TargetName="RowSurface" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+                <DataTemplate x:Key="ServiceRow">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Width="35" TextAlignment="Center" VerticalAlignment="Top" Margin="0,0,8,0"
+                                   Foreground="{StaticResource SecondaryText}"
+                                   Text="{Binding Path=(ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={StaticResource RowNumber}}" />
+                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextAlignment="Left" />
+                    </DockPanel>
+                </DataTemplate>
+                <Style TargetType="ListBox">
+                    <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
+                    <Setter Property="Background" Value="{StaticResource PageBackground}" />
+                    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+                    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+                    <Setter Property="ItemTemplate" Value="{StaticResource ServiceRow}" />
+                    <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+                    <Setter Property="AlternationCount" Value="2147483647" />
+                </Style>
+            </Grid.Resources>
+            <Border Style="{StaticResource PanelSurface}" Padding="12">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Компоненты" FontWeight="Bold"
+                           Margin="0,0,0,10" />
+                    <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,8,0,0">
+                        <Button x:Name="AddComponentButton" DockPanel.Dock="Left" Content="Добавить компонент" Click="AddComponent_Click"
+                            Style="{StaticResource FooterButton}" Margin="0,0,6,0" />
+                        <Button x:Name="RemoveComponentButton" DockPanel.Dock="Right" Content="Удалить" Click="RemoveComponent_Click"
+                            IsEnabled="False" Style="{StaticResource FooterButton}" AutomationProperties.Name="Удалить компонент" />
+                    </DockPanel>
+                    <Grid>
+                        <ListBox x:Name="ComponentsList" SelectionChanged="ServiceSelection_Changed"
+                             AutomationProperties.Name="Компоненты" />
+                        <TextBlock Text="Компоненты пока не добавлены" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource HintText}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems, ElementName=ComponentsList}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource PanelSurface}" Padding="12">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Выполняемые работы" FontWeight="Bold"
+                           Margin="0,0,0,10" />
+                    <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,8,0,0">
+                        <Button x:Name="AddWorkButton" DockPanel.Dock="Left" Content="Добавить работу" Click="AddWork_Click"
+                            Style="{StaticResource FooterButton}" Margin="0,0,6,0" />
+                        <Button x:Name="RemoveWorkButton" DockPanel.Dock="Right" Content="Удалить" Click="RemoveWork_Click"
+                            IsEnabled="False" Style="{StaticResource FooterButton}" AutomationProperties.Name="Удалить работу" />
+                    </DockPanel>
+                    <Grid>
+                        <ListBox x:Name="WorksList" SelectionChanged="ServiceSelection_Changed"
+                             AutomationProperties.Name="Выполняемые работы" />
+                        <TextBlock Text="Работы пока не добавлены" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource HintText}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems, ElementName=WorksList}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </DockPanel>
+            </Border>
+            <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource PanelSurface}" Padding="8" Margin="0,8,0,0">
+                <DockPanel>
+                    <Button x:Name="BackButton" DockPanel.Dock="Left" Content="К регистрации"
+                            Style="{StaticResource FooterButton}" Click="Back_Click" Margin="0,0,8,0" />
+                    <Button x:Name="SaveServiceButton" DockPanel.Dock="Right" Content="Сохранить"
+                            Style="{StaticResource FooterPrimaryButton}" Click="SaveProduct_Click" Margin="8,0,0,0" />
+                    <TextBlock x:Name="ServiceSaveStatus" Foreground="{StaticResource ErrorText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
