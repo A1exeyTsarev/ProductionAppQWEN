@@ -29,7 +29,7 @@ namespace ProductionApp
         {
             if (!optionsBuilder.IsConfigured)
             {
-                optionsBuilder.UseSqlServer(@"Server=(localdb)\mssqllocaldb;Database=ProductionDB;Trusted_Connection=True;");
+                optionsBuilder.UseSqlServer("Server=(localdb)\\mssqllocaldb;Database=ProductionDB;Trusted_Connection=True;TrustServerCertificate=True;");
             }
         }
 

@@ -21,7 +21,7 @@ namespace ProductionApp
             }
         }
 
-        private async void Login_Click(object sender, RoutedEventArgs e)
+        private void Login_Click(object sender, RoutedEventArgs e)
         {
             LoginStatus.Text = "";
             string login = LoginBox.Text.Trim();
@@ -36,19 +36,26 @@ namespace ProductionApp
             try
             {
                 using var db = App.GetDbContext();
-                await DatabaseStartup.InitializeAsync(db);
 
-                var user = db.Users
-                    .Include(u => u.Role)
+                // Запрос выполняется на стороне SQL Server (LocalDB): сверяем логин,
+                // а расшифровку пароля делаем уже для найденного пользователя в памяти.
+                // Это исключает клиентскую оценку VerifyPassword и ошибку «connection to DB».
+                var stored = db.Users
                     .AsNoTracking()
-                    .FirstOrDefault(u => u.Username == login &&
-                                         DatabaseStartup.VerifyPassword(u.PasswordHash, password));
+                    .Where(u => u.Username == login)
+                    .Select(u => new { u.PasswordHash })
+                    .FirstOrDefault();
 
-                if (user == null)
+                if (stored == null || !DatabaseStartup.VerifyPassword(stored.PasswordHash, password))
                 {
                     LoginStatus.Text = "Неверный логин или пароль.";
                     return;
                 }
+
+                var user = db.Users
+                    .Include(u => u.Role)
+                    .AsNoTracking()
+                    .First(u => u.Username == login);
 
                 UserSession.Current = user;
                 var main = new MainWindow();
