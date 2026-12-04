@@ -251,11 +251,13 @@
                       HorizontalGridLinesBrush="{StaticResource Outline}" VerticalGridLinesBrush="{StaticResource Outline}"
                       ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
                       MouseDoubleClick="UsersGrid_MouseDoubleClick"
+                      CellEditEnding="UsersGrid_CellEditEnding"
                       AutomationProperties.Name="Список пользователей">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Имя (ФИО)" Binding="{Binding FullName}" Width="2*" MinWidth="150" />
                     <DataGridTextColumn Header="Логин" Binding="{Binding Username}" Width="*" MinWidth="100" />
                     <DataGridTextColumn Header="Пароль" Binding="{Binding Password}" Width="*" MinWidth="100" />
+                    <DataGridTextColumn Header="ФИО пользователя" Binding="{Binding FullName}" Width="2*" MinWidth="160" />
                     <DataGridTextColumn Header="Должность" Binding="{Binding Position}" Width="*" MinWidth="120" />
                     <DataGridTemplateColumn Header="Статус работника" Width="*" MinWidth="130">
                         <DataGridTemplateColumn.CellTemplate>
