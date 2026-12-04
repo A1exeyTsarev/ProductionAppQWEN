@@ -441,13 +441,13 @@ namespace ProductionApp
                 return;
             }
 
-            // Двойной клик по строке — вход в режим редактирования текущей ячейки
+            // Двойной клик по строке — вход в режим редактирования текущей ячейки.
+            // У DataGrid нет перегрузки BeginEdit с аргументами: метод вызывается без параметров
+            // и начинает редактирование текущей (CurrentCell) ячейки.
             try
             {
-                // Программный вход в режим редактирования текущей ячейки:
-                // сначала выделяем строку, затем вызываем BeginEdit(column, item)
-                grid.SelectedItem = grid.CurrentCell.Item;
-                grid.BeginEdit(grid.CurrentCell.Column, grid.CurrentCell.Item);
+                grid.Focus();
+                grid.BeginEdit();
                 e.Handled = true;
             }
             catch
@@ -558,14 +558,14 @@ namespace ProductionApp
 
         private void SavedProducts_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter && SavedProducts.SelectedItem is Product selected)
+            if (e.Key == Key.Enter && SavedProducts.SelectedItem is ProductRow selected)
             {
                 OpenProduct(selected);
                 e.Handled = true;
             }
         }
 
-        private void OpenProduct(Product selected)
+        private void OpenProduct(ProductRow selected)
         {
             try
             {
