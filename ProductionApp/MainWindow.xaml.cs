@@ -46,6 +46,7 @@ namespace ProductionApp
         private string _originalActPath = "";
         private bool _changesPending;
         private bool _validationActive;
+        private bool _isLoggingOut; // выход из системы: закрываем окно без сохранения/подтверждений
         private User? _currentUser;
 
         // Фильтрация таблицы по названиям изделий
@@ -71,6 +72,39 @@ namespace ProductionApp
         private async void RetryDatabase_Click(object sender, RoutedEventArgs e)
         {
             await ConnectDatabaseAsync();
+        }
+
+        // Выход из системы: закрываем главное окно и возвращаемся на страницу авторизации.
+        private void Logout_Click(object sender, RoutedEventArgs e)
+        {
+            // Если есть несохранённые изменения — спрашиваем подтверждение
+            if (_changesPending || !CanLeaveRegistration())
+            {
+                var answer = MessageBox.Show(
+                    "Имеются несохранённые изменения. Всё равно выйти из системы?",
+                    "Выход из системы",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (answer != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+            }
+
+            _isLoggingOut = true;
+
+            // Открываем страницу авторизации до закрытия текущего окна,
+            // чтобы приложение не завершилось (ShutdownMode — по умолчанию OnLastWindowClose).
+            var login = new LoginWindow();
+            Application.Current.MainWindow = login;
+            login.Show();
+
+            // Сбрасываем сессию пользователя
+            UserSession.Current = null;
+
+            // Закрываем главное окно (логика Closing пропускается флагом _isLoggingOut).
+            Close();
         }
 
         private async Task ConnectDatabaseAsync()
@@ -1131,6 +1165,13 @@ namespace ProductionApp
 
         private void MainWindow_Closing(object? sender, CancelEventArgs e)
         {
+            // При выходе из системы окно закрываем сразу: страница авторизации уже открыта,
+            // сохранения и подтверждения не требуются (они обработаны в Logout_Click).
+            if (_isLoggingOut)
+            {
+                return;
+            }
+
             if (UsersPage.Visibility == Visibility.Visible)
             {
                 SaveUsersChanges();

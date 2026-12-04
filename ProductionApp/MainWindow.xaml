@@ -42,6 +42,13 @@
                    HorizontalAlignment="Center" TextAlignment="Center"
                    Margin="0,5,0,0" MaxWidth="640" Visibility="Collapsed" />
             </StackPanel>
+
+            <!-- Выход из системы: по правому краю -->
+            <Button x:Name="LogoutButton" Content="Выйти из системы"
+                    HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Style="{StaticResource FooterButton}"
+                    Click="Logout_Click"
+                    AutomationProperties.Name="Выйти из системы" />
         </Grid>
 
         <Grid x:Name="HomePage" Grid.Row="1">
