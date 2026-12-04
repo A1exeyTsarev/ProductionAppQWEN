@@ -33,41 +33,56 @@ namespace ProductionApp
                 return;
             }
 
-            try
+            Exception? lastError = null;
+
+            for (int attempt = 0; attempt < 3; attempt++)
             {
-                using var db = App.GetDbContext();
-
-                // Запрос выполняется на стороне SQL Server (LocalDB): сверяем логин,
-                // а расшифровку пароля делаем уже для найденного пользователя в памяти.
-                // Это исключает клиентскую оценку VerifyPassword и ошибку «connection to DB».
-                var stored = db.Users
-                    .AsNoTracking()
-                    .Where(u => u.Username == login)
-                    .Select(u => new { u.PasswordHash })
-                    .FirstOrDefault();
-
-                if (stored == null || !DatabaseStartup.VerifyPassword(stored.PasswordHash, password))
+                try
                 {
-                    LoginStatus.Text = "Неверный логин или пароль.";
+                    using var db = App.GetDbContext();
+
+                    // Сначала гарантированно готовим базу (миграции + сид admin/admin123),
+                    // иначе таблицы Users может просто не существовать.
+                    DatabaseStartup.InitializeAsync(db).GetAwaiter().GetResult();
+
+                    // Запрос выполняется на стороне SQL Server (LocalDB): сверяем логин,
+                    // а расшифровку пароля делаем уже для найденного пользователя в памяти.
+                    var stored = db.Users
+                        .AsNoTracking()
+                        .Where(u => u.Username == login)
+                        .Select(u => new { u.PasswordHash })
+                        .FirstOrDefault();
+
+                    if (stored == null || !DatabaseStartup.VerifyPassword(stored.PasswordHash, password))
+                    {
+                        LoginStatus.Text = "Неверный логин или пароль.";
+                        return;
+                    }
+
+                    var user = db.Users
+                        .Include(u => u.Role)
+                        .AsNoTracking()
+                        .First(u => u.Username == login);
+
+                    UserSession.Current = user;
+                    var main = new MainWindow();
+                    Application.Current.MainWindow = main;
+                    main.Show();
+                    Close();
                     return;
                 }
+                catch (Exception exception)
+                {
+                    lastError = exception.GetBaseException();
 
-                var user = db.Users
-                    .Include(u => u.Role)
-                    .AsNoTracking()
-                    .First(u => u.Username == login);
+                    // LocalDB запускается несколько секунд: при первой ошибке
+                    // принудительно поднимаем экземпляр и повторяем попытку.
+                    App.StartLocalDbInstance();
+                }
+            }
 
-                UserSession.Current = user;
-                var main = new MainWindow();
-                Application.Current.MainWindow = main;
-                main.Show();
-                Close();
-            }
-            catch (Exception exception)
-            {
-                LoginStatus.Text = "Не удалось подключиться к базе. " +
-                                   exception.GetBaseException().Message;
-            }
+            LoginStatus.Text = "Не удалось подключиться к базе. " +
+                               (lastError?.Message ?? "неизвестная ошибка");
         }
     }
 }
