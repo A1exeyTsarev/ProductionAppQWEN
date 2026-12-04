@@ -31,14 +31,13 @@ namespace ProductionApp
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            string fullName = FullNameBox.Text.Trim();
             string position = PositionBox.Text.Trim();
             string login = LoginBox.Text.Trim();
             string password = PasswordBox.Text.Trim();
 
-            if (fullName.Length == 0 || login.Length == 0 || password.Length == 0)
+            if (login.Length == 0 || password.Length == 0)
             {
-                StatusText.Text = "Заполните ФИО, логин и пароль.";
+                StatusText.Text = "Заполните логин и пароль.";
                 return;
             }
 
@@ -59,7 +58,6 @@ namespace ProductionApp
 
                 var user = new User
                 {
-                    FullName = fullName,
                     Position = position,
                     Username = login,
                     PasswordHash = DatabaseStartup.EncryptPassword(password),

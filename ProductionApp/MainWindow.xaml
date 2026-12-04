@@ -67,8 +67,8 @@
                 </Button>
                 <Button x:Name="RegisterUserButton" Margin="0,0,8,8" MinHeight="66"
                         Style="{StaticResource PrimaryButton}" Click="RegisterUser_Click" Visibility="Collapsed"
-                        AutomationProperties.Name="Регистрация нового пользователя">
-                    <TextBlock Text="Регистрация нового пользователя" TextWrapping="Wrap" />
+                        AutomationProperties.Name="Работа с пользователями">
+                    <TextBlock Text="Работа с пользователями" TextWrapping="Wrap" />
                 </Button>
                 <Button x:Name="ArchiveButton" Margin="0,0,8,8" MinHeight="66"
                         Style="{StaticResource PrimaryButton}" Click="Archive_Click" Visibility="Collapsed"
@@ -261,7 +261,6 @@
                       CellEditEnding="UsersGrid_CellEditEnding"
                       AutomationProperties.Name="Список пользователей">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Имя (ФИО)" Binding="{Binding FullName}" Width="2*" MinWidth="150" />
                     <DataGridTextColumn Header="Логин" Binding="{Binding Username}" Width="*" MinWidth="100" />
                     <DataGridTextColumn Header="Пароль" Binding="{Binding Password}" Width="*" MinWidth="100" />
                     <DataGridTextColumn Header="ФИО пользователя" Binding="{Binding FullName}" Width="2*" MinWidth="160" />
